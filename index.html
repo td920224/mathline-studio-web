@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="referrer" content="no-referrer"/>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self'; connect-src 'self'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"/>
+  <meta name="theme-color" content="#10141c"/>
+  <title>MathLine Studio Web · 影像方程式繪圖工作室</title>
+  <link rel="stylesheet" href="./style.css?v=0.10.0"/>
+</head>
+<body>
+<header class="app-header">
+  <div class="brand"><div class="mark">∑</div><div><strong>MathLine <span>Studio Web</span></strong><small>影像 → 數學方程式 → 動態繪圖</small></div></div>
+  <div class="header-side"><span class="status-dot"></span><span>瀏覽器本機運算</span><span class="version" id="appVersion">v0.10.0</span></div>
+</header>
+<div class="workspace">
+  <aside class="settings-panel">
+    <div class="panel-head"><span class="micro-title">01 / 輸入與設定</span><h2>重建你的圖片</h2><p>圖片由本機瀏覽器處理；首次運算自動下載套件，無須另行安裝或管理員權限。</p></div>
+    <div class="experience"><label for="experienceMode">使用模式</label><select id="experienceMode"><option value="tablet">平板輕量 · iPad / Android</option><option value="student" selected>學生探究 · 教室安全設定</option><option value="research">教師／學術研究 · 高運算上限</option></select><p id="profileNote" aria-live="polite"></p><button id="maxPreset" class="secondary" type="button" hidden>套用極致精細度設定</button></div>
+    <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden/>
+    <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="選擇或拖曳圖片">
+      <div id="drop-placeholder"><div class="upload-icon">↥</div><strong>選取 JPG / PNG / WebP</strong><span>點擊選擇或直接拖曳圖片</span><small id="uploadLimit">單張 12 MiB／1600 萬像素</small></div>
+      <img id="sourcePreview" alt="來源圖片預覽" hidden/>
+      <span id="sourceName" class="source-name" hidden></span>
+    </div>
+    <div class="project-actions"><a id="standaloneLink" href="./" target="_blank" rel="noopener noreferrer">在獨立瀏覽器開啟</a><p id="deviceHint" class="setting-warning" aria-live="polite"></p>
+      <input id="projectInput" type="file" accept=".json,application/json" hidden/>
+      <button id="openProject" class="secondary" type="button">↥ 開啟儲存的專案 JSON</button>
+    <button id="clearProject" class="secondary danger" type="button">清除本次圖片與專案</button>
+    </div>
+    <div class="section-title">風格化前處理</div>
+    <div class="control"><label for="stylePreset">前處理風格</label><select id="stylePreset"><option value="none" selected>關閉（直接分析原圖）</option><option value="starry">星夜風格（0.6.0 色彩）</option><option value="painterly">星夜數學油畫（向量筆觸）</option></select><p class="setting-warning">風格化會先把原圖轉成較集中的色塊、流動筆觸與暖色高光，再進行曲線與色塊重建。</p></div>
+    <div id="styleControls" hidden>
+      <div class="control"><div class="control-row"><label for="styleStrength">風格強度</label><output id="styleStrength-value">65</output></div><input id="styleStrength" type="range" min="0" max="100" step="5" value="65"/><div class="range-ends"><span>保留原圖</span><span>筆觸更明顯</span></div></div>
+      <div class="control"><div class="control-row"><label for="styleSimplify">色彩簡化</label><output id="styleSimplify-value">55</output></div><input id="styleSimplify" type="range" min="0" max="100" step="5" value="55"/><div class="range-ends"><span>保留色彩</span><span>色塊更集中</span></div></div>
+      <div class="control"><div class="control-row"><label for="styleGlow">星光暈染</label><output id="styleGlow-value">45</output></div><input id="styleGlow" type="range" min="0" max="100" step="5" value="45"/><div class="range-ends"><span>自然</span><span>高光更強</span></div></div>
+    </div>
+<div id="brushControls" hidden><div class="control"><label for="brushFinish">筆觸質感</label><select id="brushFinish"><option value="layered">三層立體筆觸（新版）</option><option value="classic">經典雙層筆觸（0.7.0）</option></select></div><p class="setting-warning">二次貝茲曲線筆觸；彩色重建需 5 色以上、自適應色彩。</p><div class="control"><div class="control-row"><label for="brushDensity">筆觸密度</label><output id="brushDensity-value">75</output></div><input id="brushDensity" type="range" min="0" max="100" step="5" value="75"/></div><div class="control"><div class="control-row"><label for="brushLength">筆觸長度</label><output id="brushLength-value">45</output></div><input id="brushLength" type="range" min="0" max="100" step="5" value="45"/></div><div class="control"><div class="control-row"><label for="brushSwirl">旋渦強度</label><output id="brushSwirl-value">60</output></div><input id="brushSwirl" type="range" min="0" max="100" step="5" value="60"/></div><div class="control"><div class="control-row"><label for="brushPreserve">輪廓保留</label><output id="brushPreserve-value">85</output></div><input id="brushPreserve" type="range" min="0" max="100" step="5" value="85"/></div></div>
+    <div class="section-title">曲線擬合</div>
+    <div class="control"><div class="control-row"><label for="budget-number">目標方程式數量</label><output id="budget-value">1,800</output></div>
+      <div class="exact-number-row"><input id="budget-number" type="number" min="100" max="5000" step="1" value="1800" inputmode="numeric" aria-label="直接輸入方程式數量"/><span>條</span></div>
+      <input id="budget" type="range" min="0" max="1000" step="1" value="252" aria-label="以對數滑桿調整方程式數量"/>
+      <div class="range-ends"><span>100 · 簡化</span><span id="budgetLimit">5,000 · 設定上限</span></div>
+      <p class="setting-warning" id="budgetWarning">目標不等於實際曲線數。</p></div>
+    <div class="control"><div class="control-row"><label for="mode">線條來源</label></div><select id="mode"><option value="edges">Canny 灰階邊緣</option><option value="color_edges">Lab 彩色邊緣（保留色彩交界）</option><option value="ink">明暗墨線</option><option value="hybrid">混合強化</option></select></div>
+    <div class="control"><div class="control-row"><label for="threshold">邊緣靈敏度</label><output id="threshold-value">80</output></div><input id="threshold" type="range" min="20" max="200" step="5" value="80"/><div class="range-ends"><span>細節較多</span><span>雜訊較少</span></div></div>
+    <div class="control duo"><div><label for="size">分析尺寸</label><select id="size"><option value="550">550px · 快速</option><option value="850" selected>850px · 快速</option><option value="1200">1200px · 平衡</option><option value="1600">1600px · 高解析</option><option value="2000">2000px · 研究</option><option value="2400">2400px · 極高解析</option><option value="2800">2800px · 超高解析</option><option value="3200">3200px · 極致</option></select></div><div><label for="min_contour">短線過濾</label><select id="min_contour"><option value="4">極低（保留微小線）</option><option value="5">低</option><option value="9" selected>中</option><option value="18">高</option></select></div></div>
+    <div class="control"><label for="precision">曲線精細度</label><select id="precision"><option value="standard">標準（原版演算法）</option><option value="ultra">極致（保留短輪廓、密集取樣）</option></select></div>
+    <div class="control"><label for="curvePolicy">曲線品質</label><select id="curvePolicy"><option value="guarded">自適應分段＋偏離防護（推薦）</option><option value="legacy">原版等弧長分段（比較用）</option></select><p id="curveQualityStatus" class="setting-warning">預算不足時略過嚴重失真的曲線。</p></div>
+    <div class="control"><label for="strokeStyle">線條外觀</label><select id="strokeStyle"><option value="source">取樣原圖色彩＋估計線寬（推薦）</option><option value="fixed">固定深色＋指定線寬</option></select></div>
+    <div class="section-title">顏色與輸出</div>
+    <div class="switch-line"><label for="colored">重建彩色區塊 <small>色彩向量化（非曲線方程式）</small></label><input id="colored" type="checkbox" checked/></div>
+    <div class="control"><div class="control-row"><label for="colors-number">色彩種類（4 色＝四色定理）</label><output id="colors-value">24</output></div>
+      <div class="exact-number-row"><input id="colors-number" type="number" min="4" max="256" step="1" value="24" inputmode="numeric" aria-label="直接輸入顏色數量"/><span>色</span></div>
+      <input id="colors" type="range" min="4" max="256" step="1" value="24" aria-label="滑桿調整顏色數量"/>
+      <div class="range-ends"><span>4 · 地圖著色</span><span id="colorLimit">256 · 高色彩</span></div></div>
+    <div class="control duo"><div><label for="detail">色塊精細度</label><select id="detail"><option value="smooth">平滑 · 小檔案</option><option value="balanced" selected>平衡 · 推薦</option><option value="fine">精細 · 保留細節</option><option value="ultra">極致 · 研究專用</option></select></div><div><label for="line_width">繪製線寬</label><select id="line_width"><option value="0.25">極細（0.25px）</option><option value="0.65">細（0.65px）</option><option value="1.05" selected>標準（1.05px）</option><option value="1.6">粗（1.6px）</option></select></div></div>
+    <div class="privacy-note"><span>🗺️</span><div>選 4 色會啟用四色定理地圖模式：共用邊界的區域不得同色（角點接觸不算）；以地圖著色為優先，不代表照片原始顏色。5 色以上採照片色彩量化；超過 256 色時，標準色塊分析長邊上限 480 px，極致色塊提高到 1440 px；曲線分析仍使用設定尺寸。四色地圖採共用格網邊界，精細模式保留單格區域；超過區域上限時停止並提示，不截斷。</div></div>
+    <div class="control"><label for="mapPolicy">四色地圖辨識（4 色時使用）</label><select id="mapPolicy"><option value="boundary">先辨識區域・白背景獨立（平面地圖）</option><option value="legacy">傳統四色量化（照片／比較）</option></select><p class="setting-warning">平面地圖模式保留實色區域及細白分隔線的拓撲，背景不占四色；不保證辨識行政區。原色地圖請使用 5 色以上及一般色彩重建。</p></div>
+    <div class="control"><label for="coverageMode">色彩重建演算法</label><select id="coverageMode"><option value="surface">自適應二次色彩曲面（新版）</option><option value="gradient">自適應線性漸層（0.6.0）</option><option value="adaptive">自適應常數色塊（0.5.0）</option><option value="legacy">傳統獨立色塊（比較用）</option></select><p id="coverageStatus" class="setting-warning">二次曲面依樣點誤差選擇模型，必要時退回線性或常數。模型色可超出量化色盤；四色定理不受影響。</p></div>
+    <div class="palette-title">重建色盤 <span id="paletteCount">尚未產生</span></div>
+    <div id="paletteStrip" class="palette-strip" aria-label="自動擷取的色彩色盤"></div>
+    <button id="generate" class="primary" disabled><span>✦</span> 生成數學曲線</button>
+    <div id="jobPanel" class="job-panel" hidden>
+      <div class="control-row"><strong id="jobStage">準備運算…</strong><output id="jobPercent">0%</output></div>
+      <progress id="jobProgress" max="100" value="0" aria-label="圖片分析進度"></progress>
+      <button id="cancelJob" class="secondary danger" type="button">取消目前運算</button>
+    </div>
+    <div class="section-title">批次處理</div>
+    <div class="batch-panel"><p id="batchLimit">將最多 4 張圖片（ZIP 12 MiB，解壓合計 24 MiB）壓縮成 ZIP，選取後可批次輸出各張 SVG 與方程式文字。</p>
+      <input id="batchInput" type="file" accept=".zip,application/zip" hidden/>
+      <button id="batchStart" class="secondary" type="button">◫ 選擇圖片 ZIP 並批次運算</button>
+    </div>
+    <div id="notice" class="notice" aria-live="polite">選取圖片後即可開始。</div>
+    <div class="privacy-note"><span>🔒</span><div>本版程式不會將圖片或專案傳送給伺服器；初次運算會從固定版本 CDN 載入 Python 套件。請勿選取未經授權的學生照片。</div></div>
+  </aside>
+
+  <main class="central">
+    <div class="canvas-toolbar"><div><span class="micro-title">02 / 重建畫布</span><h2>方程式繪圖</h2></div><div class="tabs"><button id="viewLine" class="tab active">線稿</button><button id="viewColor" class="tab">彩色+線條</button><button id="viewPure" class="tab">純彩色</button></div></div>
+    <div class="artboard-shell">
+      <div id="artboard" class="artboard">
+        <canvas id="paintLayer" aria-label="數學曲線重建畫布"></canvas>
+        <canvas id="strokeLayer"></canvas>
+        <div id="emptyState" class="empty-state"><div class="empty-geometry"><span>ƒ(x)</span><i></i></div><strong>讓數學畫出你的圖片</strong><p>載入圖片後，線段、圓弧與多項式會依序出現在這裡。</p></div>
+      </div>
+      <div class="corner-label">x(t) · y(t) <span>／</span> Piecewise fitting</div>
+    </div>
+    <section class="playback">
+      <div class="playback-top"><strong id="stage">尚未產生曲線</strong><span id="counter">0 / 0</span></div>
+      <input type="range" id="timeline" value="0" min="0" max="1000" step="1" disabled aria-label="繪圖進度"/>
+      <div class="playback-controls"><div class="player-buttons"><button id="reset" class="icon-btn" disabled title="從頭開始">↺</button><button id="play" class="play-btn" disabled>▶ 播放</button><button id="skip" class="icon-btn" disabled title="直接完成">⏭</button></div><div class="speed-control"><label for="speed">速度</label><input id="speed" type="range" min="10" max="2500" step="10" value="250"/><output id="speed-value">250 條/秒</output></div></div>
+    </section>
+    <section class="stats" id="stats"><div><small>實際方程式</small><strong id="stat-equations">—</strong></div><div><small>曲線來源輪廓</small><strong id="stat-contours">—</strong></div><div><small>平均擬合誤差</small><strong id="stat-error">—</strong></div><div><small>彩色向量區域</small><strong id="stat-colors">—</strong></div></section>
+    <section class="inquiry-panel" id="mapLab" hidden aria-labelledby="mapTitle">
+      <div class="inquiry-head"><div><span class="micro-title">MAP / GRAPH THEORY</span><h3 id="mapTitle">四色定理 · 共用邊界研究</h3></div></div>
+      <p id="mapAuditStatus" aria-live="polite"></p>
+      <div id="mapLabControls" hidden>
+        <p id="mapAuditSummary"></p>
+        <label for="mapRegion">選擇區域編號（從 1 開始）</label><input id="mapRegion" type="number" min="1" step="1" value="1" inputmode="numeric"/>
+        <p id="mapRegionInfo" aria-live="polite"></p>
+        <div class="inquiry-table"><table><thead><tr><th>相鄰區域</th><th>顏色編號</th><th>共邊格數</th></tr></thead><tbody id="mapNeighbors"></tbody></table></div>
+        <p id="mapNeighborNote"></p>
+        <button id="exportMapGraph" class="secondary" type="button">匯出區域鄰接圖 JSON</button>
+      </div>
+      <p class="inquiry-privacy">格網以水平、垂直共邊判定，角點接觸不算。相鄰關係是色彩分割後的結果，不保證等於真實地圖行政區。驗證及圖論數據僅適用於純色塊；疊加曲線可能使用其他顏色。</p>
+    </section>
+    <section class="inquiry-panel" aria-labelledby="inquiryTitle">
+      <div class="inquiry-head"><div><span class="micro-title">04 / EXPERIMENT LAB</span><h3 id="inquiryTitle">學生數學探究</h3></div><span id="inquiryModeBadge">學生模式</span></div>
+      <p id="inquiryGuide">先預測，再使用同一張圖片完成兩次運算；只改一個指定變因，最後依數據形成結論。</p>
+      <label for="inquiryTask">探究變因</label><select id="inquiryTask"><option value="budget">目標曲線數</option><option value="threshold">邊緣靈敏度</option><option value="colors">目標色數</option><option value="size">分析尺寸</option><option value="detail">色塊精細度</option><option value="precision">曲線精細度</option><option value="coverage">色彩重建方法</option><option value="curve_policy">曲線品質</option><option value="stroke_style">線條外觀</option></select>
+      <p id="inquiryQuestion"></p>
+      <label for="prediction">預測／研究假設（請勿填姓名）</label><textarea id="prediction" maxlength="2000" rows="2" placeholder="我預測……因為……"></textarea>
+      <div class="inquiry-actions"><button id="sampleA" class="secondary" disabled>記錄目前結果為 A</button><button id="sampleB" class="secondary" disabled>記錄目前結果為 B</button><button id="resetInquiry" class="secondary">重設探究紀錄</button></div>
+      <p id="inquiryStatus" aria-live="polite">完成一次圖片分析後即可記錄。</p>
+      <div class="inquiry-table"><table><thead><tr><th>指標</th><th>實驗 A</th><th>實驗 B</th></tr></thead><tbody id="inquiryRows"></tbody></table></div>
+      <p id="inquiryFeedback" aria-live="polite"></p>
+      <div id="researchNotes" hidden><h4>教師研究提示</h4><p>比較線段、圓弧、二／三次多項式和參數曲線數量；以相同輸入、解析度及設定重複運算，記錄環境與變異。四色圖驗證的是分割格網及其向量幾何，不是行政區辨識或一般四色定理的證明。</p></div>
+      <label for="conclusion">觀察與證據結論／研究限制</label><textarea id="conclusion" maxlength="2000" rows="3" placeholder="從 A、B 的數據可以看出……"></textarea>
+      <div class="inquiry-actions"><button id="exportInquiry" class="secondary" disabled>匯出探究紀錄 JSON</button></div>
+      <p class="inquiry-privacy">紀錄只存在本頁記憶體；更換圖片、載入專案或清除本次資料會清空紀錄。下載的 JSON 由使用者自行保管。</p>
+    </section>
+    <section class="inquiry-panel" id="modelLab" hidden>
+      <div class="inquiry-head"><div><span class="micro-title">05 / MODEL LAB</span><h3>同一輪廓 · 數學模型比較</h3></div></div>
+      <p>重新擷取目前原圖，依輪廓周長排序，選擇其中一段等弧長取樣（33 點）。比較直線、圓弧、二次、三次與參數三次模型；非單調曲線的函數模型可能不適合。</p>
+      <div class="control duo"><div><label for="labContour">輪廓編號（從最長開始）</label><input id="labContour" type="number" min="1" max="12000" value="1" step="1"/></div><div><label for="labSegment">有效片段編號（最多 10）</label><input id="labSegment" type="number" min="1" max="10" value="1" step="1"/></div></div>
+      <div class="inquiry-actions"><button id="labRun" class="secondary" disabled>比較原始輪廓模型</button><button id="labExport" class="secondary" disabled>匯出模型研究 JSON</button></div>
+      <p id="labStatus" aria-live="polite">請選取原圖。</p>
+      <div class="inquiry-table"><table><thead><tr><th>模型</th><th>係數數量</th><th>RMS (px)</th><th>最大誤差 (px)</th></tr></thead><tbody id="labRows"></tbody></table></div>
+      <label for="labModel">顯示模型</label><select id="labModel"></select>
+      <canvas id="labPlot" width="640" height="320" aria-label="原始輪廓與擬合座標及殘差圖" style="width:100%;height:auto;background:white"></canvas>
+      <p id="labFormula"></p><p>藍色圓點：原始取樣；橙色：擬合；灰線：配對殘差。圖中 x/y 使用相同像素比例，y 向下為圖片座標。RMS 是樣本內誤差，不代表泛化能力；顯式函數模型使用已觀測的自變數，參數模型使用等弧長 t，係數數量僅作複雜度提示。</p>
+    </section>
+    <section class="export-panel"><div><h3>匯出成果</h3><p>PNG 可指定解析度倍率；SVG 可無損放大。所有圖形都由重建的向量資料繪出。</p></div><div class="export-options"><label for="exportScale">PNG 輸出倍率</label><select id="exportScale"><option value="1">1× · 原分析尺寸</option><option value="2" selected>2× · 高解析</option><option value="3">3× · 超高解析</option><option value="4">4× · 極高解析</option></select><span id="exportDimensions">—</span></div><div class="export-actions"><button id="exportPNG" class="secondary" disabled>PNG 圖片</button><button id="exportSVG" class="secondary" disabled>SVG 向量圖</button><button id="exportTXT" class="secondary" disabled>方程式 TXT</button><button id="exportJSON" class="secondary" disabled>專案 JSON</button><button id="record" class="secondary" disabled>開始純繪圖錄影</button></div><div class="animation-options"><h3>純繪圖動畫</h3><p>只錄畫布，不錄操作、聲音或桌面。逐影格模式以 WebCodecs 原生解析度重繪並輸出 WebM；不支援時可手動改用即時錄影（MP4／WebM，時間與 FPS 為目標）。</p><div class="control duo"><div><label for="videoSize">影片長邊</label><select id="videoSize"><option value="1280">HD 1280</option><option value="1920" selected>Full HD 1920</option><option value="2560">2K 2560</option><option value="3840">4K 3840</option></select></div><div><label for="videoFPS">FPS</label><select id="videoFPS"><option>24</option><option selected>30</option><option>60</option></select></div></div><div class="control duo"><div><label for="videoDuration">繪製秒數</label><select id="videoDuration"><option>15</option><option>30</option><option selected>60</option><option>120</option><option>300</option></select></div><div><label for="videoHold">完成後停留</label><select id="videoHold"><option>0</option><option>3</option><option selected>5</option><option>10</option></select></div></div><div class="control duo"><div><label for="videoFormat">格式</label><select id="videoFormat"><option value="auto">自動（MP4 優先）</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></div><div><label for="videoView">畫面</label><select id="videoView"><option value="color">彩色＋線條</option><option value="pure">純彩色</option><option value="line">純線稿</option></select></div></div><div class="control duo"><div><label for="videoEngine">輸出引擎</label><select id="videoEngine"><option value="realtime">即時錄影（MP4／WebM）</option><option value="frames">逐影格精確輸出（WebM）</option></select></div><div><label for="videoOrder">逐影格繪製順序</label><select id="videoOrder"><option value="lineFirst">輪廓優先</option><option value="colorFirst">色彩優先（色彩、筆觸、曲線）</option><option value="together">色彩與曲線同步由粗至細</option></select></div></div><p id="videoStatus" aria-live="polite">建議先測試 HD 15 秒。</p></div></section>
+  </main>
+
+  <aside class="equations-panel" aria-label="數學繪圖資訊">
+    <div class="eq-header"><span class="micro-title">03 / 數學公式追蹤</span><h2>即時方程式 <span id="eq-count">0</span></h2><p>切換頁籤可專注查看模型、公式或運算數據。</p></div>
+    <nav class="equation-tabs" role="tablist" aria-label="數學資訊頁籤">
+      <button type="button" class="equation-tab" id="tabModels" role="tab" aria-selected="true" aria-controls="panelModels" tabindex="0"><span class="tab-number">01</span><span>數學模型</span></button>
+      <button type="button" class="equation-tab" id="tabFormulas" role="tab" aria-selected="false" aria-controls="panelFormulas" tabindex="-1"><span class="tab-number">02</span><span>繪製的公式</span></button>
+      <button type="button" class="equation-tab" id="tabData" role="tab" aria-selected="false" aria-controls="panelData" tabindex="-1"><span class="tab-number">03</span><span>即時數據</span></button>
+    </nav>
+    <div class="equation-pages">
+      <section id="panelModels" class="equation-page model-page" role="tabpanel" aria-labelledby="tabModels" tabindex="0">
+        <div class="pane-heading"><div><span class="pane-kicker">第一頁 / 數學模型</span><h3>使用的方程式類型</h3></div><span id="modelCount" class="pane-counter">0 種</span></div>
+        <div class="model-info">本次圖片使用的數學曲線類型、標準形式與實際數量。</div>
+        <div class="legend"><span><i class="bullet line"></i> 一次函數</span><span><i class="bullet arc"></i> 圓弧</span><span><i class="bullet poly"></i> 多項式</span><span><i class="bullet param"></i> 參數曲線</span></div>
+        <div class="model-overview pane-scroll" aria-label="數學模型清單">
+          <div id="equationModels" class="equation-models"><div class="eq-empty">載入圖片後列出本次使用的數學模型。</div></div>
+        </div>
+      </section>
+      <section id="panelFormulas" class="equation-page formulas-page" role="tabpanel" aria-labelledby="tabFormulas" tabindex="0" hidden>
+        <div class="pane-heading"><div><span class="pane-kicker">第二頁 / 繪製的公式</span><h3>目前與最近的方程式</h3></div><span class="pane-counter">同步播放</span></div>
+        <div class="active-formula-block">
+          <div class="pane-subtitle">目前使用的公式 <span id="activeEquationNumber">—</span></div>
+          <div id="activeEquation" class="active-equation" aria-live="off">播放時會顯示正在繪製的公式。</div>
+        </div>
+        <div class="pane-subtitle recent-heading">最近繪製的公式 <span>最多 16 條</span></div>
+        <div id="equations" class="equation-list pane-scroll recent-list"><div class="eq-empty">公式會隨繪圖進度出現。</div></div>
+      </section>
+      <section id="panelData" class="equation-page data-page" role="tabpanel" aria-labelledby="tabData" tabindex="0" hidden>
+        <div class="pane-heading"><div><span class="pane-kicker">第三頁 / 即時數據</span><h3>即時運算數據</h3></div><span id="calcState" class="pane-counter">待機</span></div>
+        <div class="pane-scroll data-scroll" id="liveCalculations" aria-live="off">
+          <div class="eq-empty">產生曲線並播放後，這裡會顯示座標、運算式、幾何長度與擬合誤差。</div>
+        </div>
+      </section>
+    </div>
+    <div class="eq-foot"><span>切換頁籤不會中斷繪圖。數值取自已儲存曲線（不會重新擬合）。</span><span class="equation-indicator">∑</span></div>
+  </aside>
+</div>
+<canvas id="recordCanvas" hidden></canvas>
+<script src="./equation_tracker.js?v=0.10.0"></script>
+<script src="./tracker_tabs.js?v=0.10.0"></script>
+<script src="./web_client.js?v=0.10.0"></script>
+<script src="./web_limits.js?v=0.10.0"></script>
+<script src="./inquiry.js?v=0.10.0"></script>
+<script src="./animation.js?v=0.10.0"></script>
+<script src="./map_lab.js?v=0.10.0"></script>
+<script src="./surface_render.js?v=0.10.0"></script>
+<script src="./frame_video.js?v=0.10.0"></script>
+<script src="./app.js?v=0.10.0"></script>
+<script src="./model_lab.js?v=0.10.0"></script>
+</body>
+</html>
