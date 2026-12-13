@@ -34,8 +34,13 @@ def validate_project(value: Any) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError('專案格式錯誤：預期為 JSON 物件。')
     release = value.get('version', '')
-    if not isinstance(release, str) or not (release in (APP_VERSION, '0.1.0', '0.2.0', '0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0') or re.fullmatch(r'1\.\d+\.\d+', release)):
-        raise ValueError('目前僅支援 Web 0.1.0–0.10.0 或 Desktop 1.x 專案。')
+    edition = value.get('edition')
+    if edition is not None and edition != 'mathline-web':
+        raise ValueError('未知的專案類型。')
+    if edition == 'mathline-web' and isinstance(release, str) and release.startswith('1.') and release != APP_VERSION:
+        raise ValueError('此 Web 專案版本尚未支援。')
+    if not isinstance(release, str) or not (release in (APP_VERSION, '0.1.0', '0.2.0', '0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', '0.15.0', '0.16.0', '0.16.1', '0.16.2', '0.16.3') or re.fullmatch(r'1\.\d+\.\d+', release)):
+        raise ValueError('目前僅支援 Web 0.1.0–1.0.0 或 Desktop 1.x 專案。')
     w, h = value.get('width'), value.get('height')
     if type(w) is not int or type(h) is not int or not 1 <= w <= MAX_ANALYSIS_SIDE or not 1 <= h <= MAX_ANALYSIS_SIDE:
         raise ValueError('專案的畫布尺寸不正確。')
@@ -72,7 +77,7 @@ def validate_project(value: Any) -> dict[str, Any]:
             normalized_strokes[-1]['width']=v
     normalized_fills = []
     vertices = sum(len(s['points']) for s in normalized_strokes)
-    surface_count=0;surface_area=0.;surface_pixels=[0]*4
+    surface_count=0;surface_area=0.;surface_pixels=[0]*4;mesh_regions=[];patch_regions=[]
     for f in fills:
         if not isinstance(f,dict) or not isinstance(f.get('color'),str) or not _COLOR.fullmatch(f['color']):
             raise ValueError('專案色塊顏色無效。')
@@ -91,6 +96,20 @@ def validate_project(value: Any) -> dict[str, Any]:
         if type(area) not in (int,float) or not math.isfinite(area) or not 0<=area<=MAX_ANALYSIS_SIDE**2:
             raise ValueError('專案色塊面積超出範圍。')
         normalized_fills.append({'color':f['color'], 'rings':normalized_rings, 'area':float(area)})
+        if 'triangle' in f:
+            from triangle_mesh import cross,MAX_TRIANGLES
+            field=f['triangle'];cs=field.get('colors') if isinstance(field,dict) else None
+            if any(k in f for k in ('surface','gradient','brush')) or len(normalized_rings)!=1 or len(normalized_rings[0])!=3:raise ValueError('三角網格格式無效。')
+            ring=normalized_rings[0]
+            if any(not (0<=x<=w and 0<=y<=h) for x,y in ring) or cross(*ring)<=1e-8:raise ValueError('三角網格座標無效。')
+            if not isinstance(cs,list) or len(cs)!=3 or any(not isinstance(c,list) or len(c)!=3 or any(type(v) is not int or not 0<=v<=255 for v in c) for c in cs):raise ValueError('三角網格 RGB 無效。')
+            normalized_fills[-1]['triangle']={'colors':cs}
+            if 'patch' in field:
+                patch=field['patch']
+                if release not in ('0.13.0', '0.14.0', '0.15.0', '0.16.0', '0.16.1', '0.16.2', '0.16.3', APP_VERSION) or not isinstance(patch,list) or len(patch)!=4 or any(type(v) is not int for v in patch):raise ValueError('局部三角網格標記無效。')
+                normalized_fills[-1]['triangle']['patch']=patch;patch_regions.append(normalized_fills[-1])
+            else:mesh_regions.append(normalized_fills[-1])
+            if len(mesh_regions)+len(patch_regions)>MAX_TRIANGLES:raise ValueError('三角網格數量超限。')
         if 'surface' in f:
             from surface_models import MAX_SURFACES,MAX_COEFF
             field=f['surface']; coeff=field.get('coeff') if isinstance(field,dict) else None
@@ -120,6 +139,21 @@ def validate_project(value: Any) -> dict[str, Any]:
             if math.dist(a,b)<1e-5 or any(abs(v)>MAX_ANALYSIS_SIDE*4 for v in a+b):raise ValueError('漸層座標無效。')
             normalized_fills[-1]['gradient']={'start':a,'end':b,'colors':cs}
 
+    if mesh_regions:
+        from triangle_mesh import work_ok,audit
+        if normalized_fills[:len(mesh_regions)]!=mesh_regions:raise ValueError('三角網格必須位於色彩底層。')
+        if not work_ok(mesh_regions,w,h):raise ValueError('三角網格總工作量超限。')
+        audit(mesh_regions,w,h)
+    if patch_regions:
+        from triangle_mesh import work_ok
+        from hybrid_color import audit_patches
+        if mesh_regions:raise ValueError('局部與全域三角網格不可混用。')
+        first=next(i for i,f in enumerate(normalized_fills) if 'patch' in f.get('triangle',{}))
+        if first==0 or any('brush' in f for f in normalized_fills[:first]) or normalized_fills[first:first+len(patch_regions)]!=patch_regions or any('brush' not in f for f in normalized_fills[first+len(patch_regions):]):raise ValueError('局部三角網格圖層順序無效。')
+        if not work_ok(patch_regions,w,h):raise ValueError('局部三角網格工作量超限。')
+        audit_patches(patch_regions,w,h)
+        meta=value.get('stats')
+        if isinstance(meta,dict) and (meta.get('color_mode')=='four_color_map' or meta.get('map_geometry')=='shared_grid_v1'):raise ValueError('四色地圖不得含有局部三角色彩補強。')
     # Do not trust user-supplied aggregate data: recalculate essential counts.
     stats = value.get('stats', {})
     if not isinstance(stats,dict):
@@ -155,7 +189,7 @@ def validate_project(value: Any) -> dict[str, Any]:
         v=original.get(field) if isinstance(original,dict) else None
         if isinstance(v,list) and len(v)==2 and all(type(x) is int and 1<=x<=MAX_ANALYSIS_SIDE for x in v):stats[field]=v
     if isinstance(original,dict) and original.get('precision') in ('standard','ultra'):stats['precision']=original['precision']
-    if isinstance(original,dict) and original.get('coverage_mode') in ('adaptive','gradient','surface','legacy'): stats['coverage_mode']=original['coverage_mode']
+    if isinstance(original,dict) and original.get('coverage_mode') in ('adaptive','gradient','surface','mesh','hybrid','legacy'): stats['coverage_mode']=original['coverage_mode']
     for field in ('base_regions','detail_regions','detail_candidates','detail_work_skipped'):
         v=original.get(field) if isinstance(original,dict) else None
         if type(v) is int and 0<=v<=MAX_FILL_REGIONS: stats[field]=v
@@ -164,6 +198,9 @@ def validate_project(value: Any) -> dict[str, Any]:
     v=original.get('rejected_segments') if isinstance(original,dict) else None
     if type(v) is int and 0<=v<=MAX_RENDER_EQUATIONS:stats['rejected_segments']=v
     stats['surface_regions']=surface_count
+    stats['mesh_regions']=len(mesh_regions)+len(patch_regions)
+    stats['hybrid_patches']=len(patch_regions)//2
+    if patch_regions:stats['coverage_mode']='hybrid'
     if isinstance(original,dict) and original.get('brush_finish') in ('classic','layered'):stats['brush_finish']=original['brush_finish']
     stats['brush_regions']=sum('brush' in f for f in normalized_fills)
     stats['gradient_regions']=sum('gradient' in f for f in normalized_fills)
@@ -180,7 +217,7 @@ def validate_project(value: Any) -> dict[str, Any]:
         stats.update(audit,color_mode='four_color_map')
     elif stats.get('color_mode')=='four_color_map':
         stats['map_verified']=False  # historic aggregate metadata, not evidence
-    return {'version':APP_VERSION,'width':w,'height':h,'line_width':line_width,
+    return {'version':APP_VERSION,'edition':'mathline-web','width':w,'height':h,'line_width':line_width,
             'palette':palette,'strokes':normalized_strokes,'fills':normalized_fills,'stats':stats}
 
 
@@ -190,7 +227,13 @@ def load_project_bytes(raw: bytes) -> dict[str, Any]:
     try:
         def reject_constant(value):
             raise ValueError('專案含有非有限數值。')
-        value=json.loads(raw,parse_constant=reject_constant)
-    except (UnicodeError, ValueError, TypeError) as exc:
+        def unique_pairs(pairs):
+            result={}
+            for key,val in pairs:
+                if key in result: raise ValueError('JSON 含重複欄位。')
+                result[key]=val
+            return result
+        value=json.loads(raw,parse_constant=reject_constant,object_pairs_hook=unique_pairs)
+    except (UnicodeError, ValueError, TypeError, RecursionError) as exc:
         raise ValueError('JSON 檔案損毀或格式錯誤。') from exc
     return validate_project(value)

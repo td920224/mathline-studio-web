@@ -76,7 +76,7 @@ def geometry_grid(fills, width, height, resolution):
         raise ValueError('四色拓撲尺寸或區域數無效。')
     rows=[[] for _ in range(mh)]; work=0
     for i,f in enumerate(fills):
-        if 'gradient' in f or 'brush' in f or 'surface' in f:raise ValueError('四色拓撲不允許漸層或筆觸。')
+        if 'gradient' in f or 'brush' in f or 'surface' in f or 'triangle' in f:raise ValueError('四色拓撲不允許漸層或筆觸。')
         for ring in f['rings']:
             points=[]
             for x,y in ring:

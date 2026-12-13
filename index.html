@@ -7,15 +7,23 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self'; connect-src 'self'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"/>
   <meta name="theme-color" content="#10141c"/>
   <title>MathLine Studio Web · 影像方程式繪圖工作室</title>
-  <link rel="stylesheet" href="./style.css?v=0.10.0"/>
+  <link rel="stylesheet" href="./style.css?v=1.0.0"/>
 </head>
 <body>
+<a class="skip-link" href="#creationStudio">跳至繪圖工作區</a>
 <header class="app-header">
   <div class="brand"><div class="mark">∑</div><div><strong>MathLine <span>Studio Web</span></strong><small>影像 → 數學方程式 → 動態繪圖</small></div></div>
-  <div class="header-side"><span class="status-dot"></span><span>瀏覽器本機運算</span><span class="version" id="appVersion">v0.10.0</span></div>
+  <div class="header-side"><span class="status-dot"></span><span>瀏覽器本機運算</span><span class="version" id="appVersion">v1.0.0</span></div>
 </header>
+<aside class="release-warning" role="note"><strong>1.0.0 驗收候選版（未核准公開）</strong> · 圖片解碼依賴仍有待修補的安全問題，請僅用可信內建示範圖測試，暫勿用於學生或未知來源圖片。</aside>
+<nav class="studio-nav" aria-label="四個工作區">
+  <a href="#creationStudio"><strong>01 創作工作室</strong><small>Creation Studio</small></a>
+  <a href="#mathematicsLab"><strong>02 數學模型</strong><small>Mathematics Lab</small></a>
+  <a href="#researchWorkspace"><strong>03 科學探究</strong><small>Research Studio</small></a>
+  <a href="#educationCenter"><strong>04 教學中心</strong><small>Education Center</small></a>
+</nav>
 <div class="workspace">
-  <aside class="settings-panel">
+  <aside class="settings-panel" id="inputSettings" tabindex="-1" aria-label="輸入與生成設定">
     <div class="panel-head"><span class="micro-title">01 / 輸入與設定</span><h2>重建你的圖片</h2><p>圖片由本機瀏覽器處理；首次運算自動下載套件，無須另行安裝或管理員權限。</p></div>
     <div class="experience"><label for="experienceMode">使用模式</label><select id="experienceMode"><option value="tablet">平板輕量 · iPad / Android</option><option value="student" selected>學生探究 · 教室安全設定</option><option value="research">教師／學術研究 · 高運算上限</option></select><p id="profileNote" aria-live="polite"></p><button id="maxPreset" class="secondary" type="button" hidden>套用極致精細度設定</button></div>
     <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden/>
@@ -58,7 +66,7 @@
     <div class="control duo"><div><label for="detail">色塊精細度</label><select id="detail"><option value="smooth">平滑 · 小檔案</option><option value="balanced" selected>平衡 · 推薦</option><option value="fine">精細 · 保留細節</option><option value="ultra">極致 · 研究專用</option></select></div><div><label for="line_width">繪製線寬</label><select id="line_width"><option value="0.25">極細（0.25px）</option><option value="0.65">細（0.65px）</option><option value="1.05" selected>標準（1.05px）</option><option value="1.6">粗（1.6px）</option></select></div></div>
     <div class="privacy-note"><span>🗺️</span><div>選 4 色會啟用四色定理地圖模式：共用邊界的區域不得同色（角點接觸不算）；以地圖著色為優先，不代表照片原始顏色。5 色以上採照片色彩量化；超過 256 色時，標準色塊分析長邊上限 480 px，極致色塊提高到 1440 px；曲線分析仍使用設定尺寸。四色地圖採共用格網邊界，精細模式保留單格區域；超過區域上限時停止並提示，不截斷。</div></div>
     <div class="control"><label for="mapPolicy">四色地圖辨識（4 色時使用）</label><select id="mapPolicy"><option value="boundary">先辨識區域・白背景獨立（平面地圖）</option><option value="legacy">傳統四色量化（照片／比較）</option></select><p class="setting-warning">平面地圖模式保留實色區域及細白分隔線的拓撲，背景不占四色；不保證辨識行政區。原色地圖請使用 5 色以上及一般色彩重建。</p></div>
-    <div class="control"><label for="coverageMode">色彩重建演算法</label><select id="coverageMode"><option value="surface">自適應二次色彩曲面（新版）</option><option value="gradient">自適應線性漸層（0.6.0）</option><option value="adaptive">自適應常數色塊（0.5.0）</option><option value="legacy">傳統獨立色塊（比較用）</option></select><p id="coverageStatus" class="setting-warning">二次曲面依樣點誤差選擇模型，必要時退回線性或常數。模型色可超出量化色盤；四色定理不受影響。</p></div>
+    <div class="control"><label for="coverageMode">色彩重建演算法</label><select id="coverageMode"><option value="surface">自適應二次色彩曲面（推薦）</option><option value="hybrid">混合式數學引擎（誤差導向）</option><option value="mesh">自適應三角網格（實驗）</option><option value="gradient">自適應線性漸層（0.6.0）</option><option value="adaptive">自適應常數色塊（0.5.0）</option><option value="legacy">傳統獨立色塊（比較用）</option></select><p id="coverageStatus" class="setting-warning">二次曲面為預設；混合式引擎依局部誤差補充三角網格；三角網格可獨立比較。模型色可超出量化色盤；四色定理不受影響。</p></div>
     <div class="palette-title">重建色盤 <span id="paletteCount">尚未產生</span></div>
     <div id="paletteStrip" class="palette-strip" aria-label="自動擷取的色彩色盤"></div>
     <button id="generate" class="primary" disabled><span>✦</span> 生成數學曲線</button>
@@ -74,9 +82,18 @@
     </div>
     <div id="notice" class="notice" aria-live="polite">選取圖片後即可開始。</div>
     <div class="privacy-note"><span>🔒</span><div>本版程式不會將圖片或專案傳送給伺服器；初次運算會從固定版本 CDN 載入 Python 套件。請勿選取未經授權的學生照片。</div></div>
+    <details id="diagnosticPanel" class="inquiry-panel">
+      <summary><strong>系統診斷 · 效能與資源</strong></summary>
+      <p>只在本機顯示運算統計，不含圖片、檔名或裝置識別。畫布容量為 RGBA 理論估算，不代表瀏覽器實際總記憶體；功能偵測也不代表實機編碼通過。</p>
+      <div class="inquiry-actions"><button id="diagnosticRefresh" class="secondary" type="button">更新診斷</button><button id="diagnosticRelease" class="secondary" type="button">釋放運算環境</button><button id="diagnosticExport" class="secondary" type="button">匯出診斷 JSON</button></div>
+      <div class="inquiry-table"><table><tbody id="diagnosticRows"></tbody></table></div>
+      <p>平板工作完成後釋放 Worker；其他模式閒置兩分鐘後釋放。重新運算時自動初始化。</p>
+    </details>
   </aside>
 
-  <main class="central">
+  <main class="central" id="mainContent">
+    <section id="creationStudio" class="studio-area" aria-labelledby="creationTitle" tabindex="-1">
+      <div class="studio-heading"><div><span class="micro-title">01 / CREATION STUDIO</span><h2 id="creationTitle">數學藝術創作</h2><p>選圖 → 生成 → 播放 → 匯出。所有工作區共用同一份作品。</p></div><div class="studio-links"><a href="#inputSettings">圖片與設定</a><a href="#exportPanel">匯出與動畫</a></div></div>
     <div class="canvas-toolbar"><div><span class="micro-title">02 / 重建畫布</span><h2>方程式繪圖</h2></div><div class="tabs"><button id="viewLine" class="tab active">線稿</button><button id="viewColor" class="tab">彩色+線條</button><button id="viewPure" class="tab">純彩色</button></div></div>
     <div class="artboard-shell">
       <div id="artboard" class="artboard">
@@ -92,6 +109,10 @@
       <div class="playback-controls"><div class="player-buttons"><button id="reset" class="icon-btn" disabled title="從頭開始">↺</button><button id="play" class="play-btn" disabled>▶ 播放</button><button id="skip" class="icon-btn" disabled title="直接完成">⏭</button></div><div class="speed-control"><label for="speed">速度</label><input id="speed" type="range" min="10" max="2500" step="10" value="250"/><output id="speed-value">250 條/秒</output></div></div>
     </section>
     <section class="stats" id="stats"><div><small>實際方程式</small><strong id="stat-equations">—</strong></div><div><small>曲線來源輪廓</small><strong id="stat-contours">—</strong></div><div><small>平均擬合誤差</small><strong id="stat-error">—</strong></div><div><small>彩色向量區域</small><strong id="stat-colors">—</strong></div></section>
+    <section class="export-panel" id="exportPanel" tabindex="-1"><div><h3>匯出成果</h3><p>PNG 可指定解析度倍率；SVG 可無損放大。所有圖形都由重建的向量資料繪出。</p></div><div class="export-options"><label for="exportScale">PNG 輸出倍率</label><select id="exportScale"><option value="1">1× · 原分析尺寸</option><option value="2" selected>2× · 高解析</option><option value="3">3× · 超高解析</option><option value="4">4× · 極高解析</option></select><span id="exportDimensions">—</span></div><div class="export-actions"><button id="exportPNG" class="secondary" disabled>PNG 圖片</button><button id="exportSVG" class="secondary" disabled>SVG 向量圖</button><button id="exportTXT" class="secondary" disabled>方程式 TXT</button><button id="exportJSON" class="secondary" disabled>專案 JSON</button><button id="record" class="secondary" disabled>開始純繪圖錄影</button></div><div class="animation-options"><h3>純繪圖動畫</h3><p>只錄畫布，不錄操作、聲音或桌面。逐影格模式以 WebCodecs 原生解析度重繪並輸出 WebM；不支援時可手動改用即時錄影（MP4／WebM，時間與 FPS 為目標）。</p><div class="control duo"><div><label for="videoSize">影片長邊</label><select id="videoSize"><option value="1280">HD 1280</option><option value="1920" selected>Full HD 1920</option><option value="2560">2K 2560</option><option value="3840">4K 3840</option></select></div><div><label for="videoFPS">FPS</label><select id="videoFPS"><option>24</option><option selected>30</option><option>60</option></select></div></div><div class="control duo"><div><label for="videoDuration">繪製秒數</label><select id="videoDuration"><option>15</option><option>30</option><option selected>60</option><option>120</option><option>300</option></select></div><div><label for="videoHold">完成後停留</label><select id="videoHold"><option>0</option><option>3</option><option selected>5</option><option>10</option></select></div></div><div class="control duo"><div><label for="videoFormat">格式</label><select id="videoFormat"><option value="auto">自動（MP4 優先）</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></div><div><label for="videoView">畫面</label><select id="videoView"><option value="color">彩色＋線條</option><option value="pure">純彩色</option><option value="line">純線稿</option></select></div></div><div class="control duo"><div><label for="videoEngine">輸出引擎</label><select id="videoEngine"><option value="realtime">即時錄影（MP4／WebM）</option><option value="frames">逐影格精確輸出（WebM）</option></select></div><div><label for="videoOrder">逐影格繪製順序</label><select id="videoOrder"><option value="lineFirst">輪廓優先</option><option value="colorFirst">色彩優先（色彩、筆觸、曲線）</option><option value="together">色彩與曲線同步由粗至細</option></select></div></div><p id="videoStatus" aria-live="polite">建議先測試 HD 15 秒。</p></div></section>
+    </section>
+    <section id="mathematicsLab" class="studio-area" aria-labelledby="mathTitle" tabindex="-1">
+      <div class="studio-heading"><div><span class="micro-title">02 / MATHEMATICS LAB</span><h2 id="mathTitle">數學模型實驗室</h2><p>查看公式追蹤、四色拓撲與輪廓擬合。四色面板在完成四色重建後顯示；輪廓模型比較在教師／學術研究模式顯示。</p></div><div class="studio-links"><a href="#equationWorkbench">即時方程式</a><a href="#inputSettings">設定使用模式</a></div></div>
     <section class="inquiry-panel" id="mapLab" hidden aria-labelledby="mapTitle">
       <div class="inquiry-head"><div><span class="micro-title">MAP / GRAPH THEORY</span><h3 id="mapTitle">四色定理 · 共用邊界研究</h3></div></div>
       <p id="mapAuditStatus" aria-live="polite"></p>
@@ -104,6 +125,49 @@
         <button id="exportMapGraph" class="secondary" type="button">匯出區域鄰接圖 JSON</button>
       </div>
       <p class="inquiry-privacy">格網以水平、垂直共邊判定，角點接觸不算。相鄰關係是色彩分割後的結果，不保證等於真實地圖行政區。驗證及圖論數據僅適用於純色塊；疊加曲線可能使用其他顏色。</p>
+    </section>
+    <section class="inquiry-panel" id="modelLab" hidden>
+      <div class="inquiry-head"><div><span class="micro-title">05 / MODEL LAB</span><h3>同一輪廓 · 數學模型比較</h3></div></div>
+      <p>重新擷取目前原圖，依輪廓周長排序，選擇其中一段等弧長取樣（33 點）。比較直線、圓弧、二次、三次與參數三次模型；非單調曲線的函數模型可能不適合。</p>
+      <div class="control duo"><div><label for="labContour">輪廓編號（從最長開始）</label><input id="labContour" type="number" min="1" max="12000" value="1" step="1"/></div><div><label for="labSegment">有效片段編號（最多 10）</label><input id="labSegment" type="number" min="1" max="10" value="1" step="1"/></div></div>
+      <div class="inquiry-actions"><button id="labRun" class="secondary" disabled>比較原始輪廓模型</button><button id="labExport" class="secondary" disabled>匯出模型研究 JSON</button></div>
+      <p id="labStatus" aria-live="polite">請選取原圖。</p>
+      <div class="inquiry-table"><table><thead><tr><th>模型</th><th>係數數量</th><th>RMS (px)</th><th>最大誤差 (px)</th></tr></thead><tbody id="labRows"></tbody></table></div>
+      <label for="labModel">顯示模型</label><select id="labModel"></select>
+      <canvas id="labPlot" width="640" height="320" aria-label="原始輪廓與擬合座標及殘差圖" style="width:100%;height:auto;background:white"></canvas>
+      <p id="labFormula"></p><p>藍色圓點：原始取樣；橙色：擬合；灰線：配對殘差。圖中 x/y 使用相同像素比例，y 向下為圖片座標。RMS 是樣本內誤差，不代表泛化能力；顯式函數模型使用已觀測的自變數，參數模型使用等弧長 t，係數數量僅作複雜度提示。</p>
+    </section>
+    </section>
+    <section id="researchWorkspace" class="studio-area" aria-labelledby="researchWorkspaceTitle" tabindex="-1">
+      <div class="studio-heading"><div><span class="micro-title">03 / RESEARCH STUDIO</span><h2 id="researchWorkspaceTitle">科學探究工作室</h2><p>先完成生成，再量化品質；建立基準、比較模型、匯出證據。</p></div><div class="studio-links"><a href="#qualityLab">品質分析</a><a href="#researchStudio">多組實驗</a><a href="#inquiryTitle">A/B 探究</a></div></div>
+    <section class="inquiry-panel" id="qualityLab" aria-labelledby="qualityTitle">
+      <div class="inquiry-head"><div><span class="micro-title">IMAGE QUALITY LAB / 0.12</span><h3 id="qualityTitle">影像品質分析實驗室</h3></div></div>
+      <p>比較本次原圖與完整重建 PNG（不受播放進度影響）。原圖經與生成時相同的解碼與分析縮放；比較長邊上限：平板 550、學生 850、研究 1200 px。</p>
+      <label for="qualityView">比較畫面</label><select id="qualityView"><option value="pure">純彩色</option><option value="color">彩色＋線條</option><option value="line">純線稿</option></select>
+      <div class="inquiry-actions"><button id="qualityRun" class="secondary" disabled>分析完整重建品質</button><button id="qualityExport" class="secondary" disabled>匯出實驗紀錄 JSON</button><button id="qualityHeatExport" class="secondary" disabled>匯出差異熱圖 PNG</button></div>
+      <p id="qualityStatus" role="status">請匯入原圖並完成一次生成。</p>
+      <div id="qualityResults" hidden>
+        <p id="qualityWarning"></p><div class="quality-metrics" id="qualityMetrics"></div>
+        <label for="qualityZoom">同步放大（原圖、重建圖與熱圖）</label><select id="qualityZoom"><option value="1">適合視窗</option><option value="2">2×</option><option value="4">4×</option></select>
+        <div class="quality-images"><figure><figcaption>分析參考原圖</figcaption><div class="quality-scroll"><img id="qualityOriginal" alt="分析參考原圖"/></div></figure><figure><figcaption>完整 PNG 重建</figcaption><div class="quality-scroll"><img id="qualityReconstruction" alt="完整 PNG 重建"/></div></figure><figure class="quality-heat"><figcaption>逐像素 RGB 平均絕對誤差</figcaption><div class="quality-scroll"><img id="qualityHeat" alt="誤差熱圖"/></div><div class="quality-legend"></div><div class="quality-labels"><span>0</span><span>64</span><span>128</span><span>192</span><span>255</span></div></figure></div>
+        <p>MAE、MSE、RMSE、PSNR 使用 RGB 通道；SSIM 使用亮度 Gaussian 局部視窗。熱圖固定 0–255，未逐圖正規化。</p>
+      </div>
+      <div class="inquiry-actions"><button id="qualityA" class="secondary" disabled>記錄品質 A</button><button id="qualityB" class="secondary" disabled>記錄品質 B</button><button id="qualityReset" class="secondary" disabled>清除 A/B</button></div>
+      <p id="qualityABStatus"></p><div class="inquiry-table"><table><thead><tr><th>指標</th><th>A</th><th>B</th></tr></thead><tbody id="qualityABRows"></tbody></table></div>
+      <p class="inquiry-privacy">同一原圖、畫面、分析／比較尺寸與模式才適合直接比較。每次只改一個生成參數。重新選圖或開啟 JSON 會清除本次品質紀錄；JSON 專案不含原圖，須重新匯入原圖生成才能分析。紀錄 JSON 不含原圖、重建圖或檔名；熱圖另行下載。</p>
+    </section>
+    <section class="inquiry-panel" id="researchStudio" aria-labelledby="researchTitle">
+      <div class="inquiry-head"><div><span class="micro-title">RESEARCH STUDIO / 0.15</span><h3 id="researchTitle">數學教學與研究工作室</h3></div></div>
+      <p>選擇探究主題，提出假設。使用同一原圖，每次只改指定變因，重新生成並完成品質分析，再記錄一組。最多 20 組，支援重複試驗；不會自動連續運算。</p>
+      <label for="researchTask">探究主題／操作變因</label><select id="researchTask"><option value="budget">方程式數量與影像品質</option><option value="colors">色數與影像品質（不含四色）</option><option value="coverage">數學色彩模型比較</option><option value="threshold">邊緣靈敏度與細節</option><option value="detail">色塊精細度</option><option value="precision">曲線精細度</option><option value="size">分析尺寸（探索性，不列入受控品質比較）</option></select>
+      <p id="researchGuide"></p><label for="researchHypothesis">研究假設（不填姓名或個資）</label><textarea id="researchHypothesis" rows="2" maxlength="1000" placeholder="我預測……因為……"></textarea>
+      <div class="inquiry-actions"><button id="researchAdd" class="secondary" disabled>記錄最新品質結果</button><button id="researchUndo" class="secondary" disabled>移除最後一組</button><button id="researchReset" class="secondary" disabled>清除研究紀錄</button></div>
+      <p id="researchStatus" role="status"></p><div class="inquiry-table research-table"><table><thead><tr><th>組別／變因</th><th>MAE</th><th>SSIM</th><th>PSNR dB</th><th>曲線／色塊</th><th>耗時 s</th><th>檢查</th></tr></thead><tbody id="researchRows"></tbody></table></div>
+      <label for="researchMetric">研究圖表（僅受控組，含重複試驗）</label><select id="researchMetric"><option value="mae">MAE</option><option value="ssim">SSIM</option><option value="psnr_db">PSNR</option><option value="generation_seconds">端到端生成耗時（秒）</option><option value="curves">實際曲線數</option><option value="regions">實際色塊數</option></select>
+      <div id="researchChart" class="research-chart" role="img" aria-label="受控實驗散點圖"></div><p id="researchSummary"></p>
+      <label for="researchConclusion">證據、結論與限制</label><textarea id="researchConclusion" rows="3" maxlength="2000" placeholder="數據支持假設嗎？還有哪些控制變因及限制？"></textarea>
+      <div class="inquiry-actions"><button id="researchJSON" class="secondary" disabled>研究 JSON</button><button id="researchCSV" class="secondary" disabled>數據 CSV</button><button id="researchReport" class="secondary">研究報告 Markdown</button><button id="researchWorksheet" class="secondary">探究學習單 Markdown</button></div>
+      <p class="inquiry-privacy">第一組作基準；基準相同且只改指定變因才列入受控圖表。重複相同設定可記錄，但同一次生成不可重複計數。圖表顯示實測點及各設定平均值；無限 PSNR 不納入有限平均。生成耗時含初始化及傳輸。風格化、四色及線稿不以色差評定藝術／拓撲。換圖、讀回專案或清除時會清空本頁研究紀錄，請先自行匯出。匯出不含圖像或檔名；自由填寫文字可能含使用者輸入的個資。</p>
     </section>
     <section class="inquiry-panel" aria-labelledby="inquiryTitle">
       <div class="inquiry-head"><div><span class="micro-title">04 / EXPERIMENT LAB</span><h3 id="inquiryTitle">學生數學探究</h3></div><span id="inquiryModeBadge">學生模式</span></div>
@@ -120,21 +184,22 @@
       <div class="inquiry-actions"><button id="exportInquiry" class="secondary" disabled>匯出探究紀錄 JSON</button></div>
       <p class="inquiry-privacy">紀錄只存在本頁記憶體；更換圖片、載入專案或清除本次資料會清空紀錄。下載的 JSON 由使用者自行保管。</p>
     </section>
-    <section class="inquiry-panel" id="modelLab" hidden>
-      <div class="inquiry-head"><div><span class="micro-title">05 / MODEL LAB</span><h3>同一輪廓 · 數學模型比較</h3></div></div>
-      <p>重新擷取目前原圖，依輪廓周長排序，選擇其中一段等弧長取樣（33 點）。比較直線、圓弧、二次、三次與參數三次模型；非單調曲線的函數模型可能不適合。</p>
-      <div class="control duo"><div><label for="labContour">輪廓編號（從最長開始）</label><input id="labContour" type="number" min="1" max="12000" value="1" step="1"/></div><div><label for="labSegment">有效片段編號（最多 10）</label><input id="labSegment" type="number" min="1" max="10" value="1" step="1"/></div></div>
-      <div class="inquiry-actions"><button id="labRun" class="secondary" disabled>比較原始輪廓模型</button><button id="labExport" class="secondary" disabled>匯出模型研究 JSON</button></div>
-      <p id="labStatus" aria-live="polite">請選取原圖。</p>
-      <div class="inquiry-table"><table><thead><tr><th>模型</th><th>係數數量</th><th>RMS (px)</th><th>最大誤差 (px)</th></tr></thead><tbody id="labRows"></tbody></table></div>
-      <label for="labModel">顯示模型</label><select id="labModel"></select>
-      <canvas id="labPlot" width="640" height="320" aria-label="原始輪廓與擬合座標及殘差圖" style="width:100%;height:auto;background:white"></canvas>
-      <p id="labFormula"></p><p>藍色圓點：原始取樣；橙色：擬合；灰線：配對殘差。圖中 x/y 使用相同像素比例，y 向下為圖片座標。RMS 是樣本內誤差，不代表泛化能力；顯式函數模型使用已觀測的自變數，參數模型使用等弧長 t，係數數量僅作複雜度提示。</p>
     </section>
-    <section class="export-panel"><div><h3>匯出成果</h3><p>PNG 可指定解析度倍率；SVG 可無損放大。所有圖形都由重建的向量資料繪出。</p></div><div class="export-options"><label for="exportScale">PNG 輸出倍率</label><select id="exportScale"><option value="1">1× · 原分析尺寸</option><option value="2" selected>2× · 高解析</option><option value="3">3× · 超高解析</option><option value="4">4× · 極高解析</option></select><span id="exportDimensions">—</span></div><div class="export-actions"><button id="exportPNG" class="secondary" disabled>PNG 圖片</button><button id="exportSVG" class="secondary" disabled>SVG 向量圖</button><button id="exportTXT" class="secondary" disabled>方程式 TXT</button><button id="exportJSON" class="secondary" disabled>專案 JSON</button><button id="record" class="secondary" disabled>開始純繪圖錄影</button></div><div class="animation-options"><h3>純繪圖動畫</h3><p>只錄畫布，不錄操作、聲音或桌面。逐影格模式以 WebCodecs 原生解析度重繪並輸出 WebM；不支援時可手動改用即時錄影（MP4／WebM，時間與 FPS 為目標）。</p><div class="control duo"><div><label for="videoSize">影片長邊</label><select id="videoSize"><option value="1280">HD 1280</option><option value="1920" selected>Full HD 1920</option><option value="2560">2K 2560</option><option value="3840">4K 3840</option></select></div><div><label for="videoFPS">FPS</label><select id="videoFPS"><option>24</option><option selected>30</option><option>60</option></select></div></div><div class="control duo"><div><label for="videoDuration">繪製秒數</label><select id="videoDuration"><option>15</option><option>30</option><option selected>60</option><option>120</option><option>300</option></select></div><div><label for="videoHold">完成後停留</label><select id="videoHold"><option>0</option><option>3</option><option selected>5</option><option>10</option></select></div></div><div class="control duo"><div><label for="videoFormat">格式</label><select id="videoFormat"><option value="auto">自動（MP4 優先）</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></div><div><label for="videoView">畫面</label><select id="videoView"><option value="color">彩色＋線條</option><option value="pure">純彩色</option><option value="line">純線稿</option></select></div></div><div class="control duo"><div><label for="videoEngine">輸出引擎</label><select id="videoEngine"><option value="realtime">即時錄影（MP4／WebM）</option><option value="frames">逐影格精確輸出（WebM）</option></select></div><div><label for="videoOrder">逐影格繪製順序</label><select id="videoOrder"><option value="lineFirst">輪廓優先</option><option value="colorFirst">色彩優先（色彩、筆觸、曲線）</option><option value="together">色彩與曲線同步由粗至細</option></select></div></div><p id="videoStatus" aria-live="polite">建議先測試 HD 15 秒。</p></div></section>
+    <section id="educationCenter" class="studio-area" aria-labelledby="educationTitle" tabindex="-1">
+      <div class="studio-heading"><div><span class="micro-title">04 / EDUCATION CENTER</span><h2 id="educationTitle">數學教學中心</h2><p>從第一次操作到資優專題；不需要先理解所有高階公式。</p></div></div>
+      <div class="inquiry-panel guide-panel">
+        <h3>首次使用：四個步驟</h3>
+        <ol><li>在<a href="#inputSettings">圖片與設定</a>選擇學生探究（平板選輕量），匯入有授權的 JPG、PNG、WebP 或 BMP。</li><li>先用 550 或 850 px、64 色及推薦二次曲面，按「生成數學曲線」。首次需要網路下載運算套件。</li><li>到<a href="#creationStudio">創作工作室</a>切換純彩色、線稿或彩色＋線條，播放或直接完成。</li><li>到<a href="#exportPanel">匯出成果</a>下載 PNG 或專案 JSON；研究前先在品質分析工作區測量。</li></ol>
+        <details><summary>八節資優數學探究課程</summary><ol>
+          <li>用數學描繪圖片：辨認線段、圓弧與參數曲線。</li><li>曲線越多越好嗎？固定其餘條件，改變方程式目標。</li><li>如何衡量影像品質？比較 MAE、MSE、RMSE、PSNR、SSIM。</li><li>連續色彩：比較常數、線性與二次色彩曲面。</li><li>三角形建模：理解重心座標與共用頂點。</li><li>四色定理：以平面地圖測試共邊鄰接，區別角點接觸。</li><li>星夜數學油畫：觀察貝茲筆觸、風格與忠實度的差異。</li><li>自主研究：提出假設、控制變因、重複試驗、匯出報告。</li></ol></details>
+        <details><summary>品質與研究的解讀限制</summary><p>MAE 越低通常代表平均色差越小，但不等於美感或地圖拓撲正確。SSIM 比較亮度結構。固定原圖、視圖及比較尺寸；不同尺寸可能不可直接比較。研究紀錄最多 20 組，換圖、清除、開啟專案或離開頁面前請先匯出，研究 JSON 尚不能讀回。</p></details>
+        <details><summary>故障排除及隱私</summary><p>若初始化失敗，先確認網路並重新嘗試。若記憶體不足或逾時，降低尺寸、色數、曲線預算；平板使用輕量模式。在 Notion 中可改用獨立瀏覽器。影片編碼依裝置支援，不支援逐影格時可嘗試即時錄影。圖片設計為本機處理，首次需要第三方 CDN；不要選取未經授權的學生照片或在研究文字中填姓名。</p></details>
+        <div class="studio-links"><a href="./USER_GUIDE.html" target="_blank" rel="noopener noreferrer">完整使用指南（新視窗）</a><a href="#researchStudio">研究工作室／學習單</a><a href="#diagnosticPanel">系統診斷</a></div>
+      </div>
+    </section>
   </main>
 
-  <aside class="equations-panel" aria-label="數學繪圖資訊">
+  <aside class="equations-panel" id="equationWorkbench" tabindex="-1" aria-label="數學繪圖資訊">
     <div class="eq-header"><span class="micro-title">03 / 數學公式追蹤</span><h2>即時方程式 <span id="eq-count">0</span></h2><p>切換頁籤可專注查看模型、公式或運算數據。</p></div>
     <nav class="equation-tabs" role="tablist" aria-label="數學資訊頁籤">
       <button type="button" class="equation-tab" id="tabModels" role="tab" aria-selected="true" aria-controls="panelModels" tabindex="0"><span class="tab-number">01</span><span>數學模型</span></button>
@@ -170,16 +235,20 @@
   </aside>
 </div>
 <canvas id="recordCanvas" hidden></canvas>
-<script src="./equation_tracker.js?v=0.10.0"></script>
-<script src="./tracker_tabs.js?v=0.10.0"></script>
-<script src="./web_client.js?v=0.10.0"></script>
-<script src="./web_limits.js?v=0.10.0"></script>
-<script src="./inquiry.js?v=0.10.0"></script>
-<script src="./animation.js?v=0.10.0"></script>
-<script src="./map_lab.js?v=0.10.0"></script>
-<script src="./surface_render.js?v=0.10.0"></script>
-<script src="./frame_video.js?v=0.10.0"></script>
-<script src="./app.js?v=0.10.0"></script>
-<script src="./model_lab.js?v=0.10.0"></script>
+<script src="./equation_tracker.js?v=1.0.0"></script>
+<script src="./tracker_tabs.js?v=1.0.0"></script>
+<script src="./web_client.js?v=1.0.0"></script>
+<script src="./web_limits.js?v=1.0.0"></script>
+<script src="./inquiry.js?v=1.0.0"></script>
+<script src="./animation.js?v=1.0.0"></script>
+<script src="./map_lab.js?v=1.0.0"></script>
+<script src="./surface_render.js?v=1.0.0"></script>
+<script src="./triangle_render.js?v=1.0.0"></script>
+<script src="./frame_video.js?v=1.0.0"></script>
+<script src="./app.js?v=1.0.0"></script>
+<script src="./model_lab.js?v=1.0.0"></script>
+<script src="./quality_lab.js?v=1.0.0"></script>
+<script src="./diagnostics.js?v=1.0.0"></script>
+<script src="./research_studio.js?v=1.0.0"></script>
 </body>
 </html>
