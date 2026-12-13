@@ -37,11 +37,11 @@ async function runJob(op,file,params={}){
   jobStartedAt=performance.now();activeJobId=op;
   reportJob({status:'running',percent:0,stage:'準備本機瀏覽器運算'});
   try{return await Web.run(op,file,params,(percent,stage)=>reportJob({status:'running',percent,stage}));}
-  finally{activeJobId=null;activeJobStatus=null;jobPanel.hidden=true;updateLiveCalculations();}
+  finally{activeJobId=null;activeJobStatus=null;jobPanel.hidden=true;updateLiveCalculations();if($('diagnosticPanel').open)window.MathLineDiagnostics?.refresh();}
 }
-$('cancelJob').addEventListener('click',()=>{if(activeJobId)Web.reset();});
+$('cancelJob').addEventListener('click',()=>{if(activeJobId){reportJob({status:'cancelling',percent:activeJobStatus?.percent||0,stage:'正在取消'});Web.reset();}});
 let strokeCtx=els.stroke.getContext('2d');
-let paintCtx=els.paint.getContext('2d');
+let paintCtx=els.paint.getContext('2d',{willReadFrequently:true});
 let captureCtx=els.recordCanvas.getContext('2d');
 const limits=window.MathLineLimits;
 const currentLimits=()=>limits.profiles[$('experienceMode').value];
@@ -123,7 +123,7 @@ function applyProfile(){
   $('inquiryTitle').textContent=research?'教師／學術研究工作區':'學生數學探究';
   $('inquiryModeBadge').textContent=research?'研究模式':'學生模式';
   $('inquiryGuide').textContent=research?'使用相同圖片進行 A/B 參數比較，檢查曲線分類、RMS、色塊及運算時間；記錄模型限制。':'先預測，再使用同一張圖片完成兩次運算；只改一個指定變因，最後依數據形成結論。';
-  $('researchNotes').hidden=!research;syncStyleUI();renderInquiry();window.MathLineModelLab?.enabled();
+  $('researchNotes').hidden=!research;syncStyleUI();renderInquiry();window.MathLineModelLab?.enabled();window.MathLineQuality?.sync();
 }
 const Inquiry=window.MathLineInquiry;
 let lastSample=null, sampleA=null, sampleB=null;
@@ -139,7 +139,7 @@ function renderInquiry(){
   for(const [label,get] of rows){const tr=document.createElement('tr');for(const value of [label,sampleA?get(sampleA):null,sampleB?get(sampleB):null]){const td=document.createElement('td');td.textContent=value??'—';tr.append(td);}body.append(tr);}
   $('inquiryFeedback').textContent=comparison?((comparison.valid?'指定變因檢查通過。':'控制變因檢查未通過。')+'\n'+comparison.notes.join('\n')):'';
 }
-function resetInquiry(clearLatest=true){if(clearLatest)window.MathLineModelLab?.reset();sampleA=null;sampleB=null;if(clearLatest)lastSample=null;$('prediction').value='';$('conclusion').value='';renderInquiry();}
+function resetInquiry(clearLatest=true){if(clearLatest){window.MathLineModelLab?.reset();window.MathLineQuality?.reset(true);}sampleA=null;sampleB=null;if(clearLatest)lastSample=null;$('prediction').value='';$('conclusion').value='';renderInquiry();}
 $('inquiryTask').addEventListener('change',renderInquiry);
 $('experienceMode').addEventListener('change',applyProfile);
 $('maxPreset').addEventListener('click',()=>{if(isGenerating||$('experienceMode').value!=='research')return;const lim=currentLimits();els.budget.value=lim.budget;els.colors.value=lim.colors;els.size.value=lim.size;els.detail.value='ultra';$('precision').value='ultra';els.minContour.value='4';els.threshold.value='45';els.lineWidth.value='0.65';els.colored.checked=true;syncBudget(false);syncColors(false);notice('已套用極致設定；按生成開始，複雜圖片可取消或調低參數。');});
@@ -156,26 +156,19 @@ function setSource(file){
   if(file.size>currentLimits().file_mib*1024*1024){notice(`圖片不能超過 ${currentLimits().file_mib} MiB。`,true);return;}
   resetInquiry();
   if(sourceUrl)URL.revokeObjectURL(sourceUrl);
-  setRunning(false);project=null;position=0;enableExports(false);
-  $('emptyState').hidden=false;
-  for(const layer of [els.paint,els.stroke])layer.getContext('2d').clearRect(0,0,layer.width,layer.height);
-  $('paletteStrip').replaceChildren();$('paletteCount').textContent='尚未產生';$('coverageStatus').textContent='尚未產生色彩重建結果。';
-  $('equationModels').replaceChildren();els.equations.replaceChildren();
-  $('activeEquation').textContent='播放時會顯示正在繪製的公式。';
-  $('activeEquationNumber').textContent='—';$('modelCount').textContent='0 種';
-  $('liveCalculations').replaceChildren();$('calcState').textContent='待機';previousEquationIndex=-1;
+  resetProjectPresentation();
   sourceFile=file;
   // Only decode the source preview after the worker has validated its format and pixel count.
   sourceUrl=null;els.preview.removeAttribute('src');els.preview.hidden=true;
   $('drop-placeholder').hidden=false;
   els.sourceName.textContent=file.name;
   els.sourceName.hidden=false;
-  els.generate.disabled=false;window.MathLineModelLab?.enabled();
+  els.generate.disabled=false;window.MathLineModelLab?.enabled();window.MathLineQuality?.sync();
   notice(`已載入「${file.name}」，可開始產生數學曲線。`);
 }
 els.drop.addEventListener('click',()=>els.file.click());
 els.drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();els.file.click()}});
-els.file.addEventListener('change',e=>setSource(e.target.files?.[0]));
+els.file.addEventListener('change',e=>{const file=e.target.files?.[0];e.target.value='';setSource(file);});
 for(const e of ['dragenter','dragover'])els.drop.addEventListener(e,ev=>{ev.preventDefault();els.drop.classList.add('drag')});
 for(const e of ['dragleave','drop'])els.drop.addEventListener(e,ev=>{ev.preventDefault();els.drop.classList.remove('drag')});
 els.drop.addEventListener('drop',e=>setSource(e.dataTransfer.files?.[0]));
@@ -184,11 +177,12 @@ function resizeCanvases(){
   if(!project)return;
   const {width:w,height:h}=project;
   els.artboard.style.aspectRatio=`${w} / ${h}`;
-  for(const canvas of [els.stroke,els.paint,els.recordCanvas]){
+  for(const canvas of [els.stroke,els.paint]){
     canvas.width=w;canvas.height=h;
   }
+  els.recordCanvas.width=1;els.recordCanvas.height=1;
   strokeCtx=els.stroke.getContext('2d');
-  paintCtx=els.paint.getContext('2d');
+  paintCtx=els.paint.getContext('2d',{willReadFrequently:true});
   captureCtx=els.recordCanvas.getContext('2d');
   strokeCtx.lineWidth=project.line_width||1.05;
   strokeCtx.lineCap='round';strokeCtx.lineJoin='round';strokeCtx.strokeStyle='#27272a';
@@ -207,6 +201,7 @@ function drawStroke(s){
   strokeCtx.stroke();
 }
 function drawFill(f){
+  if(f.triangle){window.MathLineTriangle.paint(paintCtx,f,project.width,project.height);return;}
   if(f.surface){window.MathLineSurface.paint(paintCtx,f,project.width,project.height);return;}
   paintCtx.fillStyle=f.color;
   if(f.gradient){const g=f.gradient;const gradient=paintCtx.createLinearGradient(...g.start,...g.end);gradient.addColorStop(0,g.colors[0]);gradient.addColorStop(1,g.colors[1]);paintCtx.fillStyle=gradient;}
@@ -380,7 +375,7 @@ function updateExportDimensions(){
   const tooBig=($('experienceMode').value==='tablet'&&scale>2)||Math.max(w,h)>limits.global.png_side||w*h>limits.global.png_pixels;
   $('exportDimensions').textContent=`${fmtNum(w)} × ${fmtNum(h)} px${tooBig?' · 超過限制':''}`;
   $('exportDimensions').classList.toggle('error',tooBig);
-  $('exportPNG').disabled=tooBig||isGenerating;
+  $('exportPNG').disabled=tooBig||isGenerating||!!recordSession;
 }
 els.exportScale.addEventListener('change',updateExportDimensions);
 function setRunning(value){playing=value;lastTime=0;fraction=0;updateProgress()}
@@ -456,7 +451,7 @@ function populateStats(){
   $('stat-error').textContent=st.rms_mean_px==null?'—':st.rms_mean_px+' px';
   $('stat-colors').textContent=fmtNum(st.palette_size)+' 色 / '+fmtNum(st.filled_regions)+' 區'+(st.color_mode==='four_color_map'?(st.map_verified?' · 共邊衝突 '+fmtNum(st.map_conflicts):' · 舊地圖未重新驗證'):'')+(st.brush_regions?' · 筆觸 '+fmtNum(st.brush_regions):'');
   $('curveQualityStatus').textContent=st.curve_policy==='guarded'?`略過 ${fmtNum(st.rejected_segments||0)} 個超出偏離容許值的區段。`:'原版分段或舊專案。';
-  $('coverageStatus').textContent=['adaptive','gradient','surface'].includes(st.coverage_mode)?`自適應底層 ${fmtNum(st.base_regions||0)} 區；二次曲面 ${fmtNum(st.surface_regions||0)} 區；漸層 ${fmtNum(st.gradient_regions||0)} 區；細節 ${fmtNum(st.detail_regions||0)} 區。` : '傳統色塊／四色模式';
+  $('coverageStatus').textContent=['adaptive','gradient','surface','mesh','hybrid'].includes(st.coverage_mode)?`自適應底層 ${fmtNum(st.base_regions||0)} 區；三角網格 ${fmtNum(st.mesh_regions||0)} 區；二次曲面 ${fmtNum(st.surface_regions||0)} 區；漸層 ${fmtNum(st.gradient_regions||0)} 區；細節 ${fmtNum(st.detail_regions||0)} 區。${st.coverage_mode==='hybrid'?`局部補強 ${fmtNum(st.hybrid_patches||0)} 組（僅在有剩餘色塊預算時接受降低 1× 純彩色誤差的區域）。`:''}` : '傳統色塊／四色模式';
   $('paletteCount').textContent=fmtNum(st.palette_size)+' 種色彩（預覽最多 128 色）'+(st.color_resolution?' · 色塊 '+st.color_resolution.join(' × ')+' px':'');
   $('paletteStrip').replaceChildren(...(project.palette||[]).slice(0,128).map(hex=>{const el=document.createElement('span');el.style.backgroundColor=hex;el.title=hex;return el}));
   updateExportDimensions();refreshMapLab(true);
@@ -471,27 +466,34 @@ function setBusy(on){
   for(const id of ['styleStrength','styleSimplify','styleGlow'])$(id).disabled=on||els.stylePreset.value==='none';
   for(const id of ['brushDensity','brushLength','brushSwirl','brushPreserve','brushFinish'])$(id).disabled=on||els.stylePreset.value!=='painterly';
   renderInquiry();
-  if(on){setRunning(false);enableExports(false);}else enableExports(!!project);window.MathLineModelLab?.enabled();
+  if(on){setRunning(false);enableExports(false);}else enableExports(!!project);window.MathLineModelLab?.enabled();window.MathLineQuality?.sync();
 }
-function clearProject(){
-  if(isGenerating||recordSession!==null){notice('請先停止錄影或取消運算。',true);return;}
-  Web.reset();resetInquiry();
-  setRunning(false);project=null;sourceFile=null;position=0;equationModels=[];previousEquationIndex=-1;
-  if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=null;
-  els.file.value='';$('projectInput').value='';$('batchInput').value='';els.preview.removeAttribute('src');els.preview.hidden=true;
-  els.sourceName.textContent='';els.sourceName.hidden=true;$('drop-placeholder').hidden=false;$('emptyState').hidden=false;
+// Shared reset for clearing a project and replacing the source image.
+function resetProjectPresentation(){
+  project=null;position=0;equationModels=[];previousEquationIndex=-1;setRunning(false);
+  $('emptyState').hidden=false;
   for(const layer of [els.paint,els.stroke,els.recordCanvas]){layer.width=1;layer.height=1;}
   els.artboard.style.aspectRatio='4 / 3';$('paletteStrip').replaceChildren();$('paletteCount').textContent='尚未產生';
+  $('coverageStatus').textContent='尚未產生色彩重建結果。';$('curveQualityStatus').textContent='尚未產生曲線。';
   $('equationModels').replaceChildren();els.equations.replaceChildren();$('liveCalculations').replaceChildren();
   $('activeEquation').textContent='播放時會顯示正在繪製的公式。';$('activeEquationNumber').textContent='—';$('modelCount').textContent='0 種';
   for(const id of ['stat-equations','stat-contours','stat-error','stat-colors','exportDimensions'])$(id).textContent='—';
-  $('eq-count').textContent='0';$('calcState').textContent='待機';els.stage.textContent='尚未產生曲線';els.counter.textContent='0 / 0';els.timeline.value=0;
-  refreshMapLab(true);enableExports(false);els.generate.disabled=true;window.MathLineModelLab?.enabled();notice('已清除本頁圖片、專案及運算環境；已下載檔案不會刪除。');
+  $('exportDimensions').classList.remove('error');
+  $('eq-count').textContent='0';$('calcState').textContent='待機';els.stage.textContent='尚未產生曲線';els.counter.textContent='0 / 0';els.timeline.value=0;els.play.textContent='▶ 播放';
+  refreshMapLab(true);enableExports(false);
+}
+function clearProject(){
+  if(isGenerating||recordSession!==null){notice('請先停止錄影或取消運算。',true);return;}
+  Web.reset();resetInquiry();resetProjectPresentation();sourceFile=null;
+  if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=null;
+  els.file.value='';$('projectInput').value='';$('batchInput').value='';els.preview.removeAttribute('src');els.preview.hidden=true;
+  els.sourceName.textContent='';els.sourceName.hidden=true;$('drop-placeholder').hidden=false;
+  els.generate.disabled=true;window.MathLineModelLab?.enabled();window.MathLineQuality?.sync();notice('已清除本頁圖片、專案及運算環境；已下載檔案不會刪除。');
 }
 $('clearProject').addEventListener('click',clearProject);
 function applyProject(result,fromSaved=false){
   if(result.version!==Web.version)throw Error('專案回傳版本不一致');
-  project=result;position=0;showColor=project.fills.length>0;showLines=true;
+  window.MathLineQuality?.reset(false);project=result;position=0;showColor=project.fills.length>0;showLines=true;
   setRunning(false);resizeCanvases();$('emptyState').hidden=true;
   setView(showColor?(project.stats.map_verified?'pure':'color'):'line');populateStats();enableExports(true);previousEquationIndex=-1;updateModelOverview();updateProgress();updateEquations();
   const name=fromSaved?'已重新開啟':'已建立';
@@ -553,7 +555,7 @@ function stopVideo(){if(frameCancel){frameCancel.abort();els.record.disabled=tru
 function lockVideo(on){
   for(const id of [...videoControls,'reset','play','skip','timeline','viewLine','viewColor','viewPure','generate','batchStart','openProject','clearProject','file','experienceMode','maxPreset','labRun'])$(id).disabled=on;
   if(on){for(const id of ['exportPNG','exportSVG','exportTXT','exportJSON'])$(id).disabled=true;}
-  if(!on){els.generate.disabled=!sourceFile;enableExports(!!project);window.MathLineModelLab?.enabled();const exact=$('videoEngine').value==='frames';$('videoFormat').disabled=exact;$('videoOrder').disabled=!exact;}
+  window.MathLineQuality?.sync();if(!on){els.generate.disabled=!sourceFile;enableExports(!!project);window.MathLineModelLab?.enabled();const exact=$('videoEngine').value==='frames';$('videoFormat').disabled=exact;$('videoOrder').disabled=!exact;}
 }
 async function exportFrames(){
   const [w,h]=window.MathLineAnimation.dimensions(project.width,project.height,Number($('videoSize').value));
@@ -597,7 +599,7 @@ els.record.addEventListener('click',()=>{
     };
     updateCapture();rec.start(1000);lockVideo(true);els.record.textContent='■ 停止錄製';
     notice(`正在錄製 ${w} × ${h} / ${fps} FPS 目標影片；請保持分頁在前景。`);
-  }catch(e){stream?.getTracks().forEach(t=>t.stop());recordSession=null;recording=null;lockVideo(false);notice('錄影失敗：'+e.message,true);}
+  }catch(e){stream?.getTracks().forEach(t=>t.stop());els.recordCanvas.width=1;els.recordCanvas.height=1;recordSession=null;recording=null;lockVideo(false);notice('錄影失敗：'+e.message,true);}
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&recordSession){notice('分頁離開前景，已停止錄影。',true);stopVideo();}});
 // Release label is generated from python/version.py by scripts/check_release.py.

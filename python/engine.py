@@ -3,6 +3,7 @@ Every visible outline stroke is evaluated from a fitted equation, never copied
 from the original image pixels. Color regions use quantized vector polygons.
 """
 from __future__ import annotations
+from version import WEB_IMAGE_FORMATS
 
 import io
 import json
@@ -15,7 +16,8 @@ from typing import Any
 
 import cv2
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image
+from image_guard import guarded_image
 from four_color import generate_four_color_map
 
 from version import (APP_VERSION, MAX_UPLOAD_BYTES, MAX_SOURCE_PIXELS, MAX_ANALYSIS_SIDE,
@@ -60,14 +62,19 @@ def read_image(raw: bytes, max_side: int = 1200) -> np.ndarray:
     if max_side < 64 or max_side > MAX_ANALYSIS_SIDE:
         raise ValueError('分析長邊必須介於 64 到 3200 px。')
     try:
-        image = Image.open(io.BytesIO(raw))
+        safe, orientation = guarded_image(raw)
+        image = Image.open(io.BytesIO(safe), formats=WEB_IMAGE_FORMATS)
+        if max(image.size)>16384 or getattr(image, "n_frames", 1)!=1:
+            raise ValueError("僅接受單張靜態圖片，單邊不得超過 16,384 像素。")
         if image.width * image.height > MAX_SOURCE_PIXELS:
             raise ValueError('圖片像素過多，請先縮小。')
         # Let the JPEG decoder reduce its intermediate working set when it can.
         # Resize before RGB/alpha compositing to avoid a full-resolution copy.
         if image.format == 'JPEG':
             image.draft('RGB', (max_side, max_side))
-        image = ImageOps.exif_transpose(image)
+        transforms = {2: Image.Transpose.FLIP_LEFT_RIGHT, 3: Image.Transpose.ROTATE_180, 4: Image.Transpose.FLIP_TOP_BOTTOM, 5: Image.Transpose.TRANSPOSE, 6: Image.Transpose.ROTATE_270, 7: Image.Transpose.TRANSVERSE, 8: Image.Transpose.ROTATE_90}
+        if orientation in transforms:
+            image = image.transpose(transforms[orientation])
         if max(image.size) > max_side:
             image.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
         if image.mode in ('RGBA', 'LA') or 'transparency' in image.info:
@@ -81,7 +88,7 @@ def read_image(raw: bytes, max_side: int = 1200) -> np.ndarray:
     except (OSError, ValueError) as e:
         if isinstance(e, ValueError):
             raise
-        raise ValueError('無法讀取圖片，請使用 JPG、PNG 或 WebP。') from e
+        raise ValueError('無法讀取圖片，請使用 JPG、PNG、WebP 或 BMP。') from e
 
 
 
@@ -616,7 +623,7 @@ def process_image(raw: bytes, cfg: Settings,
     if not 0.1 <= cfg.line_width <= 5:
         raise ValueError("線寬須介於 0.1 到 5。")
     if cfg.brush_finish not in ('classic','layered'):raise ValueError('未知筆觸模式。')
-    if cfg.coverage not in ('adaptive', 'gradient', 'surface', 'legacy'): raise ValueError('未知色彩覆蓋模式。')
+    if cfg.coverage not in ('adaptive', 'gradient', 'surface', 'mesh', 'hybrid', 'legacy'): raise ValueError('未知色彩覆蓋模式。')
     if cfg.curve_policy not in ('guarded','legacy') or cfg.stroke_style not in ('fixed','source'):raise ValueError('曲線設定無效。')
     if cfg.style not in ('none', 'starry','painterly'):
         raise ValueError('未知前處理風格。')
@@ -647,20 +654,33 @@ def process_image(raw: bytes, cfg: Settings,
                 rgb, detail="fine" if cfg.color_detail=="ultra" else cfg.color_detail, progress=progress, cancelled=cancelled)
         else:raise ValueError("未知地圖模式")
     elif cfg.include_color:
-        if cfg.coverage in ('adaptive','gradient','surface'):
+        if cfg.coverage in ('adaptive','gradient','surface','mesh','hybrid'):
             from adaptive_color import partition
             limit = {'smooth':1400,'balanced':3200,'fine':8500,'ultra':24000}[cfg.color_detail]
             brush_budget = limit*45//100 if cfg.style=='painterly' and cfg.style_strength and cfg.brush_density else 0
             base_budget = (limit-brush_budget) * 2 // 3
             fills, palette = build_fills(rgb, cfg.colors, cfg.color_detail, progress=progress, cancelled=cancelled, region_budget=limit-brush_budget-base_budget-1)
             if progress:progress(98,'建立完整覆蓋的自適應底層')
-            base = partition(rgb, palette, base_budget, cancelled, gradient=cfg.coverage=='gradient',surface=cfg.coverage=='surface')
+            if cfg.coverage=='mesh':
+                from triangle_mesh import partition as mesh_partition
+                base=mesh_partition(rgb,palette,base_budget,cancelled)
+            else:
+                base = partition(rgb, palette, base_budget, cancelled, gradient=cfg.coverage=='gradient',surface=cfg.coverage in ('surface','hybrid'))
             detail_candidates=len(fills);detail_skipped=0
-            if cfg.coverage=='surface':
+            if cfg.coverage in ('surface','mesh','hybrid'):
                 if progress:progress(98,'比較細節色塊與曲面重建誤差')
-                fills,detail_skipped=select_detail_overlays(rgb,base,fills,cancelled)
-            coverage_stats = {'coverage_mode':cfg.coverage,'gradient_regions':sum('gradient' in r for r in base),'surface_regions':sum('surface' in r for r in base),'base_regions':len(base),'detail_regions':len(fills),'detail_candidates':detail_candidates,'detail_work_skipped':detail_skipped, 'geometric_coverage':1.0}
+                if cfg.coverage=='hybrid':
+                    fills,detail_skipped,baseline=select_detail_overlays(rgb,base,fills,cancelled,return_canvas=True)
+                else:
+                    fills,detail_skipped=select_detail_overlays(rgb,base,fills,cancelled)
+            coverage_stats = {'coverage_mode':cfg.coverage,'gradient_regions':sum('gradient' in r for r in base),'surface_regions':sum('surface' in r for r in base),'mesh_regions':sum('triangle' in r for r in base),'base_regions':len(base),'detail_regions':len(fills),'detail_candidates':detail_candidates,'detail_work_skipped':detail_skipped, 'geometric_coverage':1.0}
             fills = base + fills
+            if cfg.coverage=='hybrid':
+                from hybrid_color import refine
+                if progress:progress(98,'檢查局部三角網格的實際色彩誤差')
+                patches,info=refine(rgb,baseline,limit-brush_budget-len(fills),cancelled)
+                del baseline
+                fills.extend(patches);coverage_stats.update(info);coverage_stats['mesh_regions']=len(patches)
             if brush_budget:
                 from painterly import brush_regions
                 if progress:progress(98,'生成向量油畫筆觸')
@@ -692,7 +712,7 @@ def process_image(raw: bytes, cfg: Settings,
         **style_stats,
         **map_stats,
     })
-    return {'version': APP_VERSION, 'width': w, 'height': h,
+    return {'version': APP_VERSION, 'edition': 'mathline-web', 'width': w, 'height': h,
             'line_width': cfg.line_width, 'palette': palette,
             'strokes': strokes, 'fills': fills, 'stats': stats}
 
@@ -710,6 +730,11 @@ def to_svg(project:dict[str,Any], colored=True, include_lines=True) -> str:
        f'<rect width="{w}" height="{h}" fill="white"/>']
     if colored:
         for i,f in enumerate(project['fills']):
+            if 'triangle' in f:
+                from triangle_mesh import svg_cells
+                for ring,color in svg_cells(f):
+                    p.append(f'<path d="{_svg_poly_path([ring])}" fill="{color}" shape-rendering="crispEdges"/>')
+                continue
             if 'surface' in f:
                 from surface_models import svg_strips
                 for j,(l,t,r,b,stops) in enumerate(svg_strips(f)):
@@ -749,6 +774,10 @@ def export_dimensions(project: dict[str, Any], scale: int) -> tuple[int, int]:
 def paint_fill(canvas, region, scale=1, reference=None):
     """Draw generated geometry; optional MAE gate for constant detail overlays."""
     h,w=canvas.shape[:2]
+    if 'triangle' in region:
+        from triangle_mesh import paint
+        paint(canvas,region,scale)
+        return True
     if 'surface' in region:
         from surface_models import paint_surface
         paint_surface(canvas,region,scale)
@@ -796,7 +825,7 @@ def paint_fill(canvas, region, scale=1, reference=None):
     return True
 
 
-def select_detail_overlays(rgb,base,details,cancelled=None):
+def select_detail_overlays(rgb,base,details,cancelled=None,return_canvas=False):
     canvas=np.full_like(rgb,255)
     for i,f in enumerate(base):
         if i%128==0 and cancelled and cancelled():raise ProcessingCancelled()
@@ -808,7 +837,7 @@ def select_detail_overlays(rgb,base,details,cancelled=None):
         if work+area>40*w*h:skipped+=1;continue
         work+=area
         if paint_fill(canvas,f,reference=rgb):kept.append(f)
-    return kept,skipped
+    return (kept,skipped,canvas) if return_canvas else (kept,skipped)
 
 
 def to_png(project: dict[str, Any], colored: bool = True, scale: int = 1,
@@ -843,5 +872,6 @@ def to_equations(project:dict[str,Any]) -> str:
             f'方程式數量: {len(project["strokes"])}\n'
             f'備註: 所有線條由擬合方程式評估繪製；彩色色塊是獨立的量化多邊形，不是方程式。\n\n')
     surface_lines=[f'色彩曲面 {i}: C(u,v)=a+b*u+c*v+d*u^2+e*u*v+f*v^2; u,v∈[-1,1]; RGB={f["surface"]["coeff"]}; rect={f["rings"][0]}' for i,f in enumerate(project['fills'],1) if 'surface' in f]
+    mesh_lines=[f'三角色彩 {i}: C=λ0*C0+λ1*C1+λ2*C2; λ0+λ1+λ2=1; vertices={f["rings"][0]}; RGB={f["triangle"]["colors"]}' for i,f in enumerate(project['fills'],1) if 'triangle' in f]
     brush_lines=[f'筆觸 {i}: B(t)=(1-t)^2 P0+2(1-t)t P1+t^2 P2; 0≤t≤1; P={f["brush"]["control"]}' for i,f in enumerate(project['fills'],1) if 'brush' in f]
-    return header+'\n'.join(f'{i:05d}. [{s["type"]}] {s["formula"]}   [RMS {s["rms"]}px]' for i,s in enumerate(project['strokes'],1))+'\n'+('\n數學油畫筆觸（不計入輪廓方程式）\n'+'\n'.join(brush_lines)+'\n' if brush_lines else '')+('\n二次色彩曲面（RGB 係數，不計入輪廓方程式）\n'+'\n'.join(surface_lines)+'\n' if surface_lines else '')
+    return header+'\n'.join(f'{i:05d}. [{s["type"]}] {s["formula"]}   [RMS {s["rms"]}px]' for i,s in enumerate(project['strokes'],1))+'\n'+('\n數學油畫筆觸（不計入輪廓方程式）\n'+'\n'.join(brush_lines)+'\n' if brush_lines else '')+('\n二次色彩曲面（RGB 係數，不計入輪廓方程式）\n'+'\n'.join(surface_lines)+'\n' if surface_lines else '')+('\n三角網格重心座標色彩\n'+'\n'.join(mesh_lines)+'\n' if mesh_lines else '')

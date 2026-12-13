@@ -43,11 +43,12 @@
  function createRenderer(project,w,h,view,makeCanvas){
    const make=makeCanvas||(()=>document.createElement('canvas'));
    const canvas=make(),paint=make(),lines=make();for(const c of [canvas,paint,lines]){c.width=w;c.height=h;}
-   const out=canvas.getContext('2d'),pc=paint.getContext('2d'),lc=lines.getContext('2d');
+   const out=canvas.getContext('2d'),pc=paint.getContext('2d',{willReadFrequently:true}),lc=lines.getContext('2d');
    const sx=w/project.width,sy=h/project.height;pc.fillStyle='white';pc.fillRect(0,0,w,h);pc.scale(sx,sy);lc.scale(sx,sy);lc.lineCap='round';lc.lineJoin='round';
    const fills=view==='line'?[]:project.fills,strokes=view==='pure'?[]:project.strokes;
    let s=0,f=0;
    function fill(r){
+     if(r.triangle){const rr={...r,rings:r.rings.map(ring=>ring.map(([x,y])=>[x*sx,y*sy]))};root.MathLineTriangle.paint(pc,rr,w,h);return;}
      if(r.surface){const rr={...r,rings:r.rings.map(ring=>ring.map(([x,y])=>[x*sx,y*sy]))};root.MathLineSurface.paint(pc,rr,w,h);return;}
      pc.fillStyle=r.color;
      if(r.gradient){const g=r.gradient,gr=pc.createLinearGradient(...g.start,...g.end);gr.addColorStop(0,g.colors[0]);gr.addColorStop(1,g.colors[1]);pc.fillStyle=gr;}
